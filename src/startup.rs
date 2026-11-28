@@ -7,15 +7,15 @@ use std::io::{self, stdout};
 use crossterm::{
     event::{self, Event, KeyCode, KeyEventKind, KeyModifiers},
     execute,
-    terminal::{disable_raw_mode, enable_raw_mode, EnterAlternateScreen, LeaveAlternateScreen},
+    terminal::{EnterAlternateScreen, LeaveAlternateScreen, disable_raw_mode, enable_raw_mode},
 };
 use ratatui::{
+    Frame, Terminal,
     layout::{Constraint, Layout, Rect},
+    prelude::CrosstermBackend,
     style::{Color, Modifier, Style},
     text::{Line, Span},
     widgets::{Block, Borders, List, ListItem, ListState, Paragraph, Wrap},
-    Frame, Terminal,
-    prelude::CrosstermBackend,
 };
 
 use crate::service::split_ssh_args;
@@ -144,8 +144,7 @@ impl Menu {
                         return Some(Connection::Ssh(vec![host]));
                     }
                 }
-                let args: Vec<String> =
-                    self.input.split_whitespace().map(String::from).collect();
+                let args: Vec<String> = self.input.split_whitespace().map(String::from).collect();
                 if args.is_empty() {
                     self.error =
                         Some("Type an SSH destination, or pick a host with ↑/↓.".to_string());
@@ -294,7 +293,11 @@ fn render(frame: &mut Frame, menu: &mut Menu) {
     let block = Block::default()
         .borders(Borders::ALL)
         .title(format!(" systemdmgr {} ", env!("CARGO_PKG_VERSION")))
-        .title_style(Style::default().fg(Color::Cyan).add_modifier(Modifier::BOLD));
+        .title_style(
+            Style::default()
+                .fg(Color::Cyan)
+                .add_modifier(Modifier::BOLD),
+        );
     let inner = block.inner(area);
     frame.render_widget(block, area);
 
@@ -331,10 +334,7 @@ fn render_choice(frame: &mut Frame, menu: &Menu, area: Rect) {
         heading,
     );
 
-    let entries = [
-        ("Local", "this machine"),
-        ("SSH", "a remote host over ssh"),
-    ];
+    let entries = [("Local", "this machine"), ("SSH", "a remote host over ssh")];
     let items: Vec<ListItem> = entries
         .iter()
         .map(|(label, detail)| {
@@ -347,9 +347,11 @@ fn render_choice(frame: &mut Frame, menu: &Menu, area: Rect) {
 
     let mut state = ListState::default().with_selected(Some(menu.choice));
     frame.render_stateful_widget(
-        List::new(items)
-            .highlight_symbol("> ")
-            .highlight_style(Style::default().bg(Color::DarkGray).add_modifier(Modifier::BOLD)),
+        List::new(items).highlight_symbol("> ").highlight_style(
+            Style::default()
+                .bg(Color::DarkGray)
+                .add_modifier(Modifier::BOLD),
+        ),
         list_area,
         &mut state,
     );
@@ -375,7 +377,11 @@ fn render_ssh(frame: &mut Frame, menu: &Menu, area: Rect) {
     };
     frame.render_widget(
         Paragraph::new(input_text)
-            .style(Style::default().fg(if typing { Color::Yellow } else { crate::service::COLOR_MUTED }))
+            .style(Style::default().fg(if typing {
+                Color::Yellow
+            } else {
+                crate::service::COLOR_MUTED
+            }))
             .block(
                 Block::default()
                     .borders(Borders::ALL)
@@ -398,9 +404,11 @@ fn render_ssh(frame: &mut Frame, menu: &Menu, area: Rect) {
     let items: Vec<ListItem> = hosts.iter().map(|host| ListItem::new(*host)).collect();
     let mut state = ListState::default().with_selected(menu.selected_host);
     frame.render_stateful_widget(
-        List::new(items)
-            .highlight_symbol("> ")
-            .highlight_style(Style::default().bg(Color::DarkGray).add_modifier(Modifier::BOLD)),
+        List::new(items).highlight_symbol("> ").highlight_style(
+            Style::default()
+                .bg(Color::DarkGray)
+                .add_modifier(Modifier::BOLD),
+        ),
         list_area,
         &mut state,
     );
@@ -431,7 +439,10 @@ mod tests {
     use super::*;
 
     fn hosts() -> Vec<String> {
-        ["web1", "web2", "db"].iter().map(|s| s.to_string()).collect()
+        ["web1", "web2", "db"]
+            .iter()
+            .map(|s| s.to_string())
+            .collect()
     }
 
     fn ssh_menu() -> Menu {
@@ -460,12 +471,18 @@ mod tests {
 
     #[test]
     fn test_parse_ssh_config_hosts_keyword_is_case_insensitive() {
-        assert_eq!(parse_ssh_config_hosts("host web1\nHOST db\n"), vec!["web1", "db"]);
+        assert_eq!(
+            parse_ssh_config_hosts("host web1\nHOST db\n"),
+            vec!["web1", "db"]
+        );
     }
 
     #[test]
     fn test_parse_ssh_config_hosts_ignores_other_keywords() {
-        assert_eq!(parse_ssh_config_hosts("HostName web1\nHostKeyAlias x\n"), Vec::<String>::new());
+        assert_eq!(
+            parse_ssh_config_hosts("HostName web1\nHostKeyAlias x\n"),
+            Vec::<String>::new()
+        );
     }
 
     #[test]
@@ -498,7 +515,10 @@ mod tests {
         let mut menu = ssh_menu();
         menu.next();
         menu.next();
-        assert_eq!(menu.submit(), Some(Connection::Ssh(vec!["web2".to_string()])));
+        assert_eq!(
+            menu.submit(),
+            Some(Connection::Ssh(vec!["web2".to_string()]))
+        );
     }
 
     #[test]
@@ -522,7 +542,10 @@ mod tests {
         assert_eq!(
             menu.submit(),
             Some(Connection::Ssh(
-                ["-p", "2222", "root@example.com"].iter().map(|s| s.to_string()).collect()
+                ["-p", "2222", "root@example.com"]
+                    .iter()
+                    .map(|s| s.to_string())
+                    .collect()
             ))
         );
     }
