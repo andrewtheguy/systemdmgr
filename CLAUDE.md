@@ -11,4 +11,4 @@ After making any code updates, always run:
 
 Fix any issues found before considering the task complete.
 
-- no cargo fmt
+- Rust is kept as `cargo fmt` formats it under `rustfmt.toml`, and CI checks it. A `cargo fmt` reformat alone needs neither step above.
