@@ -1,9 +1,9 @@
 use ratatui::{
+    Frame,
     layout::{Constraint, Layout, Rect},
     style::{Color, Modifier, Style},
     text::{Line, Span},
     widgets::{Block, Borders, Clear, List, ListItem, Paragraph, Wrap},
-    Frame,
 };
 use unicode_width::UnicodeWidthStr;
 
@@ -11,8 +11,8 @@ use std::sync::OnceLock;
 
 use crate::app::App;
 use crate::service::{
-    format_bytes, format_cpu_time, format_log_timestamp, priority_label, COLOR_MUTED,
-    LogEntry, TimeRange, UnitAction, FILE_STATE_OPTIONS, PRIORITY_LABELS, TIME_RANGES, UNIT_TYPES,
+    COLOR_MUTED, FILE_STATE_OPTIONS, LogEntry, PRIORITY_LABELS, TIME_RANGES, TimeRange, UNIT_TYPES,
+    UnitAction, format_bytes, format_cpu_time, format_log_timestamp, priority_label,
 };
 
 fn get_current_username() -> &'static str {
@@ -54,11 +54,8 @@ pub fn get_layout_regions(area: Rect, show_logs: bool) -> LayoutRegions {
         }
     } else {
         // Split off the 1-row column header so services_list points to the list body
-        let service_chunks = Layout::vertical([
-            Constraint::Length(1),
-            Constraint::Min(1),
-        ])
-        .split(chunks[1]);
+        let service_chunks =
+            Layout::vertical([Constraint::Length(1), Constraint::Min(1)]).split(chunks[1]);
         LayoutRegions {
             services_list: service_chunks[1],
             logs_panel: None,
@@ -167,7 +164,9 @@ pub fn render(frame: &mut Frame, app: &mut App, live_indicator_on: bool) {
     };
 
     // Header / Search bar
-    let host_suffix = app.host_label().map_or(String::new(), |h| format!(" on {h}"));
+    let host_suffix = app
+        .host_label()
+        .map_or(String::new(), |h| format!(" on {h}"));
 
     let header = if app.unit_file_search_mode {
         let match_info = if app.unit_file_search_matches.is_empty() {
@@ -183,10 +182,14 @@ pub fn render(frame: &mut Frame, app: &mut App, live_indicator_on: bool) {
                 app.unit_file_search_matches.len()
             )
         };
-        let search_text = format!("/{}_{}",  app.unit_file_search_query, match_info);
+        let search_text = format!("/{}_{}", app.unit_file_search_query, match_info);
         Paragraph::new(search_text)
             .style(Style::default().fg(Color::Magenta))
-            .block(Block::default().borders(Borders::ALL).title("Unit File Search"))
+            .block(
+                Block::default()
+                    .borders(Borders::ALL)
+                    .title("Unit File Search"),
+            )
     } else if !app.unit_file_search_query.is_empty() && app.show_unit_file {
         let match_info = format!(
             "Unit file search: \"{}\" ({} matches) | n/N: Next/Prev",
@@ -210,7 +213,7 @@ pub fn render(frame: &mut Frame, app: &mut App, live_indicator_on: bool) {
                 app.log_search_matches.len()
             )
         };
-        let search_text = format!("/{}_{}",  app.log_search_query, match_info);
+        let search_text = format!("/{}_{}", app.log_search_query, match_info);
         Paragraph::new(search_text)
             .style(Style::default().fg(Color::Magenta))
             .block(Block::default().borders(Borders::ALL).title("Log Search"))
@@ -225,12 +228,19 @@ pub fn render(frame: &mut Frame, app: &mut App, live_indicator_on: bool) {
             .block(Block::default().borders(Borders::ALL))
     } else if app.search_mode {
         let scope_label = if app.user_mode { "User" } else { "System" };
-        let title = format!("{} [{}]{host_suffix} Search", app.unit_type.label(), scope_label);
+        let title = format!(
+            "{} [{}]{host_suffix} Search",
+            app.unit_type.label(),
+            scope_label
+        );
         let search_text = format!("/{}_", app.search_query);
         Paragraph::new(search_text)
             .style(Style::default().fg(Color::Yellow))
             .block(Block::default().borders(Borders::ALL).title(title))
-    } else if !app.search_query.is_empty() || app.status_filter.is_some() || app.file_state_filter.is_some() {
+    } else if !app.search_query.is_empty()
+        || app.status_filter.is_some()
+        || app.file_state_filter.is_some()
+    {
         let mut info_parts = Vec::new();
         if !app.search_query.is_empty() {
             info_parts.push(format!("Search: {}", app.search_query));
@@ -243,29 +253,50 @@ pub fn render(frame: &mut Frame, app: &mut App, live_indicator_on: bool) {
         }
         let scope_label = if app.user_mode { "User" } else { "System" };
         let prefix = format!("{} [{}]{host_suffix}", app.unit_type.label(), scope_label);
-        let info = format!("{} | {} ({} matches)", prefix, info_parts.join(" | "), app.filtered_indices.len());
+        let info = format!(
+            "{} | {} ({} matches)",
+            prefix,
+            info_parts.join(" | "),
+            app.filtered_indices.len()
+        );
         Paragraph::new(info)
             .style(Style::default().fg(Color::Green))
             .block(Block::default().borders(Borders::ALL))
     } else if let Some(ref msg) = app.status_message {
         Paragraph::new(msg.as_str())
-            .style(Style::default().fg(Color::Green).add_modifier(Modifier::BOLD))
+            .style(
+                Style::default()
+                    .fg(Color::Green)
+                    .add_modifier(Modifier::BOLD),
+            )
             .block(Block::default().borders(Borders::ALL))
     } else if app.system_logs_mode {
         Paragraph::new(format!("SystemD Logs{host_suffix}"))
-            .style(Style::default().fg(Color::Cyan).add_modifier(Modifier::BOLD))
+            .style(
+                Style::default()
+                    .fg(Color::Cyan)
+                    .add_modifier(Modifier::BOLD),
+            )
             .block(Block::default().borders(Borders::ALL))
     } else {
         let scope_label = if app.user_mode { "User" } else { "System" };
         let username = get_current_username();
-        let title = format!("SystemD {} [{}]{host_suffix} (user:{username})", app.unit_type.label(), scope_label);
+        let title = format!(
+            "SystemD {} [{}]{host_suffix} (user:{username})",
+            app.unit_type.label(),
+            scope_label
+        );
         let refreshed = app
             .last_refreshed
             .as_ref()
             .map(|t| format!("  (loaded {})", t.strftime("%b %d %H:%M:%S %Z")))
             .unwrap_or_default();
         Paragraph::new(format!("{}{}", title, refreshed))
-            .style(Style::default().fg(Color::Cyan).add_modifier(Modifier::BOLD))
+            .style(
+                Style::default()
+                    .fg(Color::Cyan)
+                    .add_modifier(Modifier::BOLD),
+            )
             .block(Block::default().borders(Borders::ALL))
     };
     frame.render_widget(header, chunks[0]);
@@ -273,11 +304,8 @@ pub fn render(frame: &mut Frame, app: &mut App, live_indicator_on: bool) {
     // Services list (hidden when logs are full-screen)
     if let Some(services_area) = services_area {
         // Split into column header row + list body
-        let service_chunks = Layout::vertical([
-            Constraint::Length(1),
-            Constraint::Min(1),
-        ])
-        .split(services_area);
+        let service_chunks =
+            Layout::vertical([Constraint::Length(1), Constraint::Min(1)]).split(services_area);
         let header_area = service_chunks[0];
         let list_area = service_chunks[1];
 
@@ -296,7 +324,11 @@ pub fn render(frame: &mut Frame, app: &mut App, live_indicator_on: bool) {
         let header_line = Line::from(Span::styled(
             format!(
                 " {:<nw$}{:<10}{:<16}{:<10}{}",
-                "NAME", "STATUS", "ENABLED", "LOAD", "DESCRIPTION",
+                "NAME",
+                "STATUS",
+                "ENABLED",
+                "LOAD",
+                "DESCRIPTION",
                 nw = name_width,
             ),
             Style::default()
@@ -366,11 +398,7 @@ pub fn render(frame: &mut Frame, app: &mut App, live_indicator_on: bool) {
             };
 
             let list = List::new(items)
-                .block(
-                    Block::default()
-                        .borders(Borders::ALL)
-                        .title(title),
-                )
+                .block(Block::default().borders(Borders::ALL).title(title))
                 .highlight_style(
                     Style::default()
                         .bg(Color::Rgb(40, 40, 80))
@@ -472,12 +500,23 @@ pub fn render(frame: &mut Frame, app: &mut App, live_indicator_on: bool) {
             if entry_idx > 0 {
                 let prev = &app.logs[entry_idx - 1];
                 let check_invocation = !app.system_logs_mode;
-                let (boot_changed, invocation_changed) =
-                    log_boundary_before_entry(prev, entry, if check_invocation { last_invocation_id } else { None });
+                let (boot_changed, invocation_changed) = log_boundary_before_entry(
+                    prev,
+                    entry,
+                    if check_invocation {
+                        last_invocation_id
+                    } else {
+                        None
+                    },
+                );
 
                 // Boot boundary separator
                 if boot_changed {
-                    let short_id = entry.boot_id.as_ref().map(|id| &id[..id.len().min(12)]).unwrap_or("?");
+                    let short_id = entry
+                        .boot_id
+                        .as_ref()
+                        .map(|id| &id[..id.len().min(12)])
+                        .unwrap_or("?");
                     let boot_ts = entry
                         .timestamp
                         .map(|ts| format!(" · {}", format_log_timestamp(ts)))
@@ -486,12 +525,8 @@ pub fn render(frame: &mut Frame, app: &mut App, live_indicator_on: bool) {
                     let pad_total = content_width.saturating_sub(label.width());
                     let pad_left = pad_total / 2;
                     let pad_right = pad_total - pad_left;
-                    let separator = format!(
-                        "{}{}{}",
-                        "─".repeat(pad_left),
-                        label,
-                        "─".repeat(pad_right),
-                    );
+                    let separator =
+                        format!("{}{}{}", "─".repeat(pad_left), label, "─".repeat(pad_right),);
                     let style = Style::default()
                         .fg(Color::Yellow)
                         .add_modifier(Modifier::BOLD);
@@ -511,12 +546,8 @@ pub fn render(frame: &mut Frame, app: &mut App, live_indicator_on: bool) {
                     let pad_total = content_width.saturating_sub(label.width());
                     let pad_left = pad_total / 2;
                     let pad_right = pad_total - pad_left;
-                    let separator = format!(
-                        "{}{}{}",
-                        "─".repeat(pad_left),
-                        label,
-                        "─".repeat(pad_right),
-                    );
+                    let separator =
+                        format!("{}{}{}", "─".repeat(pad_left), label, "─".repeat(pad_right),);
                     let style = Style::default()
                         .fg(Color::Cyan)
                         .add_modifier(Modifier::BOLD);
@@ -527,8 +558,9 @@ pub fn render(frame: &mut Frame, app: &mut App, live_indicator_on: bool) {
                 }
             }
             if !app.system_logs_mode
-                && let Some(id) = entry.invocation_id.as_deref() {
-                    last_invocation_id = Some(id);
+                && let Some(id) = entry.invocation_id.as_deref()
+            {
+                last_invocation_id = Some(id);
             }
             let mut line = render_log_entry(entry, entry_idx, app);
             if app.log_selected_entry == Some(entry_idx) {
@@ -609,13 +641,21 @@ pub fn render(frame: &mut Frame, app: &mut App, live_indicator_on: bool) {
         if app.unit_file_content.is_empty() {
             app.unit_file_scroll = 0;
         } else {
-            let max_scroll = app.unit_file_content.len().saturating_sub(visible_lines.min(app.unit_file_content.len()));
+            let max_scroll = app
+                .unit_file_content
+                .len()
+                .saturating_sub(visible_lines.min(app.unit_file_content.len()));
             app.unit_file_scroll = app.unit_file_scroll.min(max_scroll);
         }
 
         let mut file_lines: Vec<Line> = Vec::new();
         let mut lines_shown = 0;
-        for (line_idx, line) in app.unit_file_content.iter().enumerate().skip(app.unit_file_scroll) {
+        for (line_idx, line) in app
+            .unit_file_content
+            .iter()
+            .enumerate()
+            .skip(app.unit_file_scroll)
+        {
             if file_lines.len() >= visible_lines {
                 break;
             }
@@ -656,7 +696,14 @@ pub fn render(frame: &mut Frame, app: &mut App, live_indicator_on: bool) {
     let content_width = chunks[2].width.saturating_sub(2) as usize; // subtract borders
 
     let (segments, suffix): (&[&str], &str) = if app.show_help {
-        (&["\u{2191}/\u{2193}: Scroll", "g/G: Top/Bottom", "PgUp/PgDn: Page"], "Esc/q: Close")
+        (
+            &[
+                "\u{2191}/\u{2193}: Scroll",
+                "g/G: Top/Bottom",
+                "PgUp/PgDn: Page",
+            ],
+            "Esc/q: Close",
+        )
     } else if app.show_confirm && app.action_in_progress {
         (&[], "Executing...")
     } else if app.show_confirm && app.action_result.is_some() {
@@ -664,50 +711,210 @@ pub fn render(frame: &mut Frame, app: &mut App, live_indicator_on: bool) {
     } else if app.show_confirm {
         (&[], "Y: Confirm | N/Esc: Cancel")
     } else if app.show_action_picker {
-        (&["\u{2191}/\u{2193}: Navigate", "Enter/shortcut: Select", "Esc/x: Close"], "?: Help")
+        (
+            &[
+                "\u{2191}/\u{2193}: Navigate",
+                "Enter/shortcut: Select",
+                "Esc/x: Close",
+            ],
+            "?: Help",
+        )
     } else if app.show_details {
-        (&["\u{2191}/\u{2193}: Scroll", "g/G: Top/Bottom", "PgUp/PgDn: Page", "Esc/i: Close"], "?: Help")
+        (
+            &[
+                "\u{2191}/\u{2193}: Scroll",
+                "g/G: Top/Bottom",
+                "PgUp/PgDn: Page",
+                "Esc/i: Close",
+            ],
+            "?: Help",
+        )
     } else if app.show_status_picker {
-        (&["\u{2191}/\u{2193}: Navigate", "Enter: Select", "Esc/s: Close"], "?: Help")
+        (
+            &[
+                "\u{2191}/\u{2193}: Navigate",
+                "Enter: Select",
+                "Esc/s: Close",
+            ],
+            "?: Help",
+        )
     } else if app.show_type_picker {
-        (&["\u{2191}/\u{2193}: Navigate", "Enter: Select", "Esc/t: Close"], "?: Help")
+        (
+            &[
+                "\u{2191}/\u{2193}: Navigate",
+                "Enter: Select",
+                "Esc/t: Close",
+            ],
+            "?: Help",
+        )
     } else if app.show_priority_picker {
-        (&["\u{2191}/\u{2193}: Navigate", "Enter: Select", "Esc/p: Close"], "?: Help")
+        (
+            &[
+                "\u{2191}/\u{2193}: Navigate",
+                "Enter: Select",
+                "Esc/p: Close",
+            ],
+            "?: Help",
+        )
     } else if app.show_time_picker {
-        (&["\u{2191}/\u{2193}: Navigate", "Enter: Select", "Esc/T: Close"], "?: Help")
+        (
+            &[
+                "\u{2191}/\u{2193}: Navigate",
+                "Enter: Select",
+                "Esc/T: Close",
+            ],
+            "?: Help",
+        )
     } else if app.show_file_state_picker {
-        (&["\u{2191}/\u{2193}: Navigate", "Enter: Select", "Esc/f: Close"], "?: Help")
+        (
+            &[
+                "\u{2191}/\u{2193}: Navigate",
+                "Enter: Select",
+                "Esc/f: Close",
+            ],
+            "?: Help",
+        )
     } else if app.unit_file_search_mode {
-        (&["Type to search unit file", "Esc/Enter: Exit search"], "?: Help & more")
+        (
+            &["Type to search unit file", "Esc/Enter: Exit search"],
+            "?: Help & more",
+        )
     } else if app.show_unit_file && !app.unit_file_search_query.is_empty() {
-        (&["v/Esc: Back", "\u{2191}/\u{2193}: Scroll", "n/N: Next/Prev match", "/: Search"], "?: Help & more")
+        (
+            &[
+                "v/Esc: Back",
+                "\u{2191}/\u{2193}: Scroll",
+                "n/N: Next/Prev match",
+                "/: Search",
+            ],
+            "?: Help & more",
+        )
     } else if app.show_unit_file {
-        (&["v/Esc: Back", "\u{2191}/\u{2193}: Scroll", "g/G: Top/Bottom", "/: Search"], "?: Help & more")
+        (
+            &[
+                "v/Esc: Back",
+                "\u{2191}/\u{2193}: Scroll",
+                "g/G: Top/Bottom",
+                "/: Search",
+            ],
+            "?: Help & more",
+        )
     } else if app.log_search_mode {
-        (&["Type to search logs", "Esc/Enter: Exit search"], "?: Help & more")
+        (
+            &["Type to search logs", "Esc/Enter: Exit search"],
+            "?: Help & more",
+        )
     } else if app.show_logs && !app.log_search_query.is_empty() {
         if app.log_paused {
-            (&["q/Esc: Back", "\u{2191}/\u{2193}: Scroll", "n/N: Next/Prev match", "x: Actions", "f: Resume", "L: All logs", "p: Priority", "t: Time", "/: Search"], "?: Help & more")
+            (
+                &[
+                    "q/Esc: Back",
+                    "\u{2191}/\u{2193}: Scroll",
+                    "n/N: Next/Prev match",
+                    "x: Actions",
+                    "f: Resume",
+                    "L: All logs",
+                    "p: Priority",
+                    "t: Time",
+                    "/: Search",
+                ],
+                "?: Help & more",
+            )
         } else {
-            (&["q/Esc: Back", "\u{2191}/\u{2193}: Scroll", "n/N: Next/Prev match", "x: Actions", "f: Pause", "L: All logs", "p: Priority", "t: Time", "/: Search"], "?: Help & more")
+            (
+                &[
+                    "q/Esc: Back",
+                    "\u{2191}/\u{2193}: Scroll",
+                    "n/N: Next/Prev match",
+                    "x: Actions",
+                    "f: Pause",
+                    "L: All logs",
+                    "p: Priority",
+                    "t: Time",
+                    "/: Search",
+                ],
+                "?: Help & more",
+            )
         }
     } else if app.show_logs {
         if app.log_paused {
-            (&["q/Esc: Back", "\u{2191}/\u{2193}: Scroll", "g/G: Top/Bottom", "x: Actions", "f: Resume", "L: All logs", "/: Search", "p: Priority", "t: Time"], "?: Help & more")
+            (
+                &[
+                    "q/Esc: Back",
+                    "\u{2191}/\u{2193}: Scroll",
+                    "g/G: Top/Bottom",
+                    "x: Actions",
+                    "f: Resume",
+                    "L: All logs",
+                    "/: Search",
+                    "p: Priority",
+                    "t: Time",
+                ],
+                "?: Help & more",
+            )
         } else {
-            (&["q/Esc: Back", "\u{2191}/\u{2193}: Scroll", "g/G: Top/Bottom", "x: Actions", "f: Pause", "L: All logs", "/: Search", "p: Priority", "t: Time"], "?: Help & more")
+            (
+                &[
+                    "q/Esc: Back",
+                    "\u{2191}/\u{2193}: Scroll",
+                    "g/G: Top/Bottom",
+                    "x: Actions",
+                    "f: Pause",
+                    "L: All logs",
+                    "/: Search",
+                    "p: Priority",
+                    "t: Time",
+                ],
+                "?: Help & more",
+            )
         }
     } else if app.search_mode {
-        (&["Type to search", "Esc/Enter: Exit search"], "?: Help & more")
-    } else if !app.search_query.is_empty() || app.status_filter.is_some() || app.file_state_filter.is_some() {
-        (&["q: Quit", "/: Search", "s: Status", "f: File state", "x: Actions", "i: Details", "t: Type", "l: Logs", "L: All logs", "r: Refresh", "u: User/System", "Esc: Clear"], "?: Help & more")
+        (
+            &["Type to search", "Esc/Enter: Exit search"],
+            "?: Help & more",
+        )
+    } else if !app.search_query.is_empty()
+        || app.status_filter.is_some()
+        || app.file_state_filter.is_some()
+    {
+        (
+            &[
+                "q: Quit",
+                "/: Search",
+                "s: Status",
+                "f: File state",
+                "x: Actions",
+                "i: Details",
+                "t: Type",
+                "l: Logs",
+                "L: All logs",
+                "r: Refresh",
+                "u: User/System",
+                "Esc: Clear",
+            ],
+            "?: Help & more",
+        )
     } else {
-        (&["q/Esc: Quit", "/: Search", "s: Status", "f: File state", "x: Actions", "i: Details", "t: Type", "l: Logs", "L: All logs", "r: Refresh", "u: User/System"], "?: Help & more")
+        (
+            &[
+                "q/Esc: Quit",
+                "/: Search",
+                "s: Status",
+                "f: File state",
+                "x: Actions",
+                "i: Details",
+                "t: Type",
+                "l: Logs",
+                "L: All logs",
+                "r: Refresh",
+                "u: User/System",
+            ],
+            "?: Help & more",
+        )
     };
 
     let footer_line = build_footer_line(segments, suffix, content_width);
-    let footer = Paragraph::new(footer_line)
-        .block(Block::default().borders(Borders::ALL));
+    let footer = Paragraph::new(footer_line).block(Block::default().borders(Borders::ALL));
     frame.render_widget(footer, chunks[2]);
 
     // Status picker overlay
@@ -758,12 +965,12 @@ pub fn render(frame: &mut Frame, app: &mut App, live_indicator_on: bool) {
 
 fn priority_color(p: u8) -> (Color, bool) {
     match p {
-        0..=2 => (Color::Red, true),    // emerg/alert/crit - bold
-        3 => (Color::Red, false),        // err
-        4 => (Color::Yellow, false),     // warning
-        5 => (Color::Cyan, false),       // notice
-        6 => (Color::White, false),      // info
-        7 => (Color::DarkGray, false),   // debug
+        0..=2 => (Color::Red, true),   // emerg/alert/crit - bold
+        3 => (Color::Red, false),      // err
+        4 => (Color::Yellow, false),   // warning
+        5 => (Color::Cyan, false),     // notice
+        6 => (Color::White, false),    // info
+        7 => (Color::DarkGray, false), // debug
         _ => (Color::White, false),
     }
 }
@@ -810,19 +1017,28 @@ fn log_entry_visual_heights(app: &App, content_width: usize) -> Vec<usize> {
     let mut last_invocation_id: Option<&str> = None;
 
     for (entry_idx, entry) in app.logs.iter().enumerate() {
-        let mut entry_lines = wrapped_line_count(&render_log_entry(entry, entry_idx, app), content_width);
+        let mut entry_lines =
+            wrapped_line_count(&render_log_entry(entry, entry_idx, app), content_width);
         if entry_idx > 0 {
             let prev = &app.logs[entry_idx - 1];
             let check_invocation = !app.system_logs_mode;
-            let (boot_changed, invocation_changed) =
-                log_boundary_before_entry(prev, entry, if check_invocation { last_invocation_id } else { None });
+            let (boot_changed, invocation_changed) = log_boundary_before_entry(
+                prev,
+                entry,
+                if check_invocation {
+                    last_invocation_id
+                } else {
+                    None
+                },
+            );
             if boot_changed || invocation_changed {
                 entry_lines += 1;
             }
         }
         if !app.system_logs_mode
-            && let Some(id) = entry.invocation_id.as_deref() {
-                last_invocation_id = Some(id);
+            && let Some(id) = entry.invocation_id.as_deref()
+        {
+            last_invocation_id = Some(id);
         }
         heights.push(entry_lines);
     }
@@ -1218,8 +1434,7 @@ fn render_priority_picker(frame: &mut Frame, app: &mut App) {
     let all_active = app.log_priority_filter.is_none();
     let all_marker = if all_active { " *" } else { "" };
     items.push(
-        ListItem::new(format!("  All{}", all_marker))
-            .style(Style::default().fg(Color::Cyan)),
+        ListItem::new(format!("  All{}", all_marker)).style(Style::default().fg(Color::Cyan)),
     );
 
     // Priority levels 0-7
@@ -1232,7 +1447,7 @@ fn render_priority_picker(frame: &mut Frame, app: &mut App) {
         if bold {
             style = style.add_modifier(Modifier::BOLD);
         }
-        items.push(ListItem::new(format!("  {} (0-{}){}",  label, i, marker)).style(style));
+        items.push(ListItem::new(format!("  {} (0-{}){}", label, i, marker)).style(style));
     }
 
     let list = List::new(items)
@@ -1285,12 +1500,7 @@ fn render_time_picker(frame: &mut Frame, app: &mut App) {
 fn centered_fixed_rect(width: u16, height: u16, area: Rect) -> Rect {
     let x = area.x + area.width.saturating_sub(width) / 2;
     let y = area.y + area.height.saturating_sub(height) / 2;
-    Rect::new(
-        x,
-        y,
-        width.min(area.width),
-        height.min(area.height),
-    )
+    Rect::new(x, y, width.min(area.width), height.min(area.height))
 }
 
 fn centered_rect(percent_x: u16, percent_y: u16, area: Rect) -> Rect {
@@ -1358,7 +1568,9 @@ fn highlight_unit_file_line<'a>(line: &'a str, line_idx: usize, app: &App) -> Li
     let base_style = if trimmed.starts_with('#') || trimmed.starts_with(';') {
         Style::default().fg(Color::DarkGray)
     } else if trimmed.starts_with('[') && trimmed.ends_with(']') {
-        Style::default().fg(Color::Yellow).add_modifier(Modifier::BOLD)
+        Style::default()
+            .fg(Color::Yellow)
+            .add_modifier(Modifier::BOLD)
     } else {
         Style::default().fg(Color::White)
     };
@@ -1391,8 +1603,16 @@ fn highlight_unit_file_line<'a>(line: &'a str, line_idx: usize, app: &App) -> Li
 
         if !app.unit_file_search_query.is_empty() {
             let mut spans = Vec::new();
-            spans.extend(highlight_search_in_span(key, &app.unit_file_search_query, key_style));
-            spans.extend(highlight_search_in_span(value, &app.unit_file_search_query, val_style));
+            spans.extend(highlight_search_in_span(
+                key,
+                &app.unit_file_search_query,
+                key_style,
+            ));
+            spans.extend(highlight_search_in_span(
+                value,
+                &app.unit_file_search_query,
+                val_style,
+            ));
             return Line::from(spans);
         }
 
@@ -1416,11 +1636,7 @@ fn highlight_unit_file_line<'a>(line: &'a str, line_idx: usize, app: &App) -> Li
     Line::from(Span::styled(line.to_string(), style))
 }
 
-fn highlight_search_in_span<'a>(
-    text: &'a str,
-    query: &str,
-    base_style: Style,
-) -> Vec<Span<'a>> {
+fn highlight_search_in_span<'a>(text: &'a str, query: &str, base_style: Style) -> Vec<Span<'a>> {
     let query_lower = query.to_lowercase();
     let highlight_style = Style::default().fg(Color::Black).bg(Color::Yellow);
     let spans = find_and_highlight_matches(text, &query_lower, base_style, highlight_style);
@@ -1585,7 +1801,9 @@ fn render_action_picker(frame: &mut Frame, app: &mut App) {
                 Span::styled("  [", Style::default().fg(color)),
                 Span::styled(
                     shortcut.to_string(),
-                    Style::default().fg(Color::Yellow).add_modifier(Modifier::BOLD),
+                    Style::default()
+                        .fg(Color::Yellow)
+                        .add_modifier(Modifier::BOLD),
                 ),
                 Span::styled(format!("] {}", label), Style::default().fg(color)),
             ]);
@@ -1668,9 +1886,17 @@ fn render_confirm_dialog(frame: &mut Frame, app: &App) {
             )]),
             Line::from(""),
             Line::from(vec![
-                Span::styled("[Y]", Style::default().fg(Color::Green).add_modifier(Modifier::BOLD)),
+                Span::styled(
+                    "[Y]",
+                    Style::default()
+                        .fg(Color::Green)
+                        .add_modifier(Modifier::BOLD),
+                ),
                 Span::raw(" Confirm  "),
-                Span::styled("[N/Esc]", Style::default().fg(Color::Red).add_modifier(Modifier::BOLD)),
+                Span::styled(
+                    "[N/Esc]",
+                    Style::default().fg(Color::Red).add_modifier(Modifier::BOLD),
+                ),
                 Span::raw(" Cancel"),
             ]),
         ];
@@ -1857,7 +2083,11 @@ fn render_details_modal(frame: &mut Frame, app: &mut App) {
         }
         if !props.triggers.is_empty() {
             for (i, trigger) in props.triggers.iter().enumerate() {
-                let label = if i == 0 { "  Triggers:       " } else { "                  " };
+                let label = if i == 0 {
+                    "  Triggers:       "
+                } else {
+                    "                  "
+                };
                 lines.push(Line::from(vec![
                     Span::styled(label, label_style),
                     Span::styled(trigger.clone(), value_style),
@@ -1878,7 +2108,11 @@ fn render_details_modal(frame: &mut Frame, app: &mut App) {
         }
         if !props.triggers.is_empty() {
             for (i, trigger) in props.triggers.iter().enumerate() {
-                let label = if i == 0 { "  Triggers:       " } else { "                  " };
+                let label = if i == 0 {
+                    "  Triggers:       "
+                } else {
+                    "                  "
+                };
                 lines.push(Line::from(vec![
                     Span::styled(label, label_style),
                     Span::styled(trigger.clone(), value_style),

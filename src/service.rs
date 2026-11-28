@@ -1,4 +1,4 @@
-use jiff::{tz::TimeZone, Timestamp};
+use jiff::{Timestamp, tz::TimeZone};
 use ratatui::style::{Color, Modifier, Style};
 
 /// Muted foreground color for inactive/dimmed states (visible on DarkGray highlight)
@@ -38,8 +38,12 @@ impl CommandRunner for LocalRunner {
 }
 
 pub fn validate_systemctl_version(runner: &dyn CommandRunner) -> Result<u32, String> {
-    let output = runner.run("systemctl", &["--version"])
-        .map_err(|e| format!("systemctl was not found on PATH or could not be executed: {}", e))?;
+    let output = runner.run("systemctl", &["--version"]).map_err(|e| {
+        format!(
+            "systemctl was not found on PATH or could not be executed: {}",
+            e
+        )
+    })?;
     if !output.success {
         let stderr = String::from_utf8_lossy(&output.stderr);
         let detail = stderr.trim();
@@ -132,9 +136,9 @@ pub fn split_ssh_args(args: &[String]) -> Result<(Vec<String>, String), String> 
             if SSH_OPTS_WITH_ARG.contains(letter) {
                 if letters.as_str().is_empty() {
                     i += 1;
-                    let value = args.get(i).ok_or_else(|| {
-                        format!("ssh option -{} is missing its value", letter)
-                    })?;
+                    let value = args
+                        .get(i)
+                        .ok_or_else(|| format!("ssh option -{} is missing its value", letter))?;
                     options.push(value.clone());
                 }
                 break;
@@ -148,14 +152,19 @@ pub fn split_ssh_args(args: &[String]) -> Result<(Vec<String>, String), String> 
 /// The destination within ssh-style `[options] destination` arguments, for
 /// display purposes.
 pub fn ssh_destination(args: &[String]) -> Option<String> {
-    split_ssh_args(args).ok().map(|(_, destination)| destination)
+    split_ssh_args(args)
+        .ok()
+        .map(|(_, destination)| destination)
 }
 
 fn shell_quote(arg: &str) -> String {
     if arg.is_empty() {
         return "''".to_string();
     }
-    if arg.bytes().all(|b| b.is_ascii_alphanumeric() || b"@._+:/-=".contains(&b)) {
+    if arg
+        .bytes()
+        .all(|b| b.is_ascii_alphanumeric() || b"@._+:/-=".contains(&b))
+    {
         return arg.to_string();
     }
     format!("'{}'", arg.replace('\'', "'\\''"))
@@ -200,7 +209,13 @@ fn create_control_dir() -> Result<std::path::PathBuf, String> {
         .recursive(true)
         .mode(0o700)
         .create(&dir)
-        .map_err(|e| format!("Failed to create SSH control directory {}: {}", dir.display(), e))?;
+        .map_err(|e| {
+            format!(
+                "Failed to create SSH control directory {}: {}",
+                dir.display(),
+                e
+            )
+        })?;
     Ok(dir)
 }
 
@@ -247,7 +262,12 @@ impl SshRunner {
             .stdin(Stdio::piped())
             .stdout(Stdio::null())
             .spawn()
-            .map_err(|e| format!("Failed to run ssh (is the OpenSSH client installed?): {}", e))?;
+            .map_err(|e| {
+                format!(
+                    "Failed to run ssh (is the OpenSSH client installed?): {}",
+                    e
+                )
+            })?;
 
         let mut runner = SshRunner {
             ssh_options,
@@ -479,7 +499,8 @@ pub struct SystemdUnit {
     pub file_state: Option<String>,
 }
 
-pub const FILE_STATE_OPTIONS: &[&str] = &["All", "enabled", "disabled", "static", "masked", "indirect"];
+pub const FILE_STATE_OPTIONS: &[&str] =
+    &["All", "enabled", "disabled", "static", "masked", "indirect"];
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum UnitAction {
@@ -577,7 +598,12 @@ impl UnitAction {
     }
 }
 
-pub fn execute_unit_action(action: UnitAction, unit_name: &str, user_mode: bool, runner: &dyn CommandRunner) -> Result<String, String> {
+pub fn execute_unit_action(
+    action: UnitAction,
+    unit_name: &str,
+    user_mode: bool,
+    runner: &dyn CommandRunner,
+) -> Result<String, String> {
     let mut args = Vec::new();
     if user_mode {
         args.push("--user");
@@ -920,9 +946,7 @@ fn parse_journal_json_line(line: &str) -> LogEntry {
     };
     let (message, message_styles) = parse_ansi_message(&message);
 
-    let priority = val["PRIORITY"]
-        .as_str()
-        .and_then(|s| s.parse::<u8>().ok());
+    let priority = val["PRIORITY"].as_str().and_then(|s| s.parse::<u8>().ok());
 
     let timestamp = val["__REALTIME_TIMESTAMP"]
         .as_str()
@@ -934,7 +958,9 @@ fn parse_journal_json_line(line: &str) -> LogEntry {
 
     let boot_id = val["_BOOT_ID"].as_str().map(|s| s.to_string());
 
-    let invocation_id = val["_SYSTEMD_INVOCATION_ID"].as_str().map(|s| s.to_string());
+    let invocation_id = val["_SYSTEMD_INVOCATION_ID"]
+        .as_str()
+        .map(|s| s.to_string());
 
     let cursor = val["__CURSOR"].as_str().map(|s| s.to_string());
 
@@ -964,7 +990,11 @@ pub fn format_log_timestamp(timestamp_us: i64) -> String {
     }
 }
 
-pub fn fetch_units(unit_type: UnitType, user_mode: bool, runner: &dyn CommandRunner) -> Result<Vec<SystemdUnit>, String> {
+pub fn fetch_units(
+    unit_type: UnitType,
+    user_mode: bool,
+    runner: &dyn CommandRunner,
+) -> Result<Vec<SystemdUnit>, String> {
     // The unit list, detail entries, and file states come from independent
     // systemctl calls; fetch them concurrently so a remote runner (SSH) pays
     // one network round trip instead of three.
@@ -990,13 +1020,23 @@ pub fn fetch_units(unit_type: UnitType, user_mode: bool, runner: &dyn CommandRun
     Ok(units)
 }
 
-fn fetch_unit_list(unit_type: UnitType, user_mode: bool, runner: &dyn CommandRunner) -> Result<Vec<SystemdUnit>, String> {
+fn fetch_unit_list(
+    unit_type: UnitType,
+    user_mode: bool,
+    runner: &dyn CommandRunner,
+) -> Result<Vec<SystemdUnit>, String> {
     let mut args = Vec::new();
     if user_mode {
         args.push("--user");
     }
     let type_arg = format!("--type={}", unit_type.systemctl_type());
-    args.extend(["list-units", &type_arg, "--all", "--no-pager", "--output=json"]);
+    args.extend([
+        "list-units",
+        &type_arg,
+        "--all",
+        "--no-pager",
+        "--output=json",
+    ]);
     let output = run_systemctl(runner, &args)?;
 
     if !output.success {
@@ -1111,7 +1151,11 @@ struct UnitFileEntry {
     state: String,
 }
 
-fn fetch_unit_file_states(unit_type: UnitType, user_mode: bool, runner: &dyn CommandRunner) -> HashMap<String, String> {
+fn fetch_unit_file_states(
+    unit_type: UnitType,
+    user_mode: bool,
+    runner: &dyn CommandRunner,
+) -> HashMap<String, String> {
     let mut args = Vec::new();
     if user_mode {
         args.push("--user");
@@ -1174,7 +1218,11 @@ fn parse_timer_specs(raw: &str) -> Vec<String> {
         .collect()
 }
 
-pub fn fetch_unit_properties(unit_name: &str, user_mode: bool, runner: &dyn CommandRunner) -> UnitProperties {
+pub fn fetch_unit_properties(
+    unit_name: &str,
+    user_mode: bool,
+    runner: &dyn CommandRunner,
+) -> UnitProperties {
     let mut args = Vec::new();
     if user_mode {
         args.push("--user");
@@ -1194,9 +1242,7 @@ pub fn fetch_unit_properties(unit_name: &str, user_mode: bool, runner: &dyn Comm
         .filter_map(|line| line.split_once('='))
         .collect();
 
-    let get = |key: &str| -> String {
-        map.get(key).unwrap_or(&"").to_string()
-    };
+    let get = |key: &str| -> String { map.get(key).unwrap_or(&"").to_string() };
 
     let parse_optional_u64 = |key: &str| -> Option<u64> {
         let val = map.get(key).unwrap_or(&"");
@@ -1255,7 +1301,11 @@ pub fn fetch_unit_properties(unit_name: &str, user_mode: bool, runner: &dyn Comm
     }
 }
 
-pub fn fetch_unit_file_content(unit: &str, user_mode: bool, runner: &dyn CommandRunner) -> Result<Vec<String>, String> {
+pub fn fetch_unit_file_content(
+    unit: &str,
+    user_mode: bool,
+    runner: &dyn CommandRunner,
+) -> Result<Vec<String>, String> {
     let mut args = Vec::new();
     if user_mode {
         args.push("--user");
@@ -1425,7 +1475,10 @@ mod tests {
     fn test_split_ssh_args_options_before_destination() {
         assert_eq!(
             split_ssh_args(&strings(&["-p", "2222", "-i", "key", "root@host"])),
-            Ok((strings(&["-p", "2222", "-i", "key"]), "root@host".to_string()))
+            Ok((
+                strings(&["-p", "2222", "-i", "key"]),
+                "root@host".to_string()
+            ))
         );
     }
 
@@ -1782,10 +1835,7 @@ mod tests {
 
     #[test]
     fn test_time_range_since_seven_days() {
-        assert_eq!(
-            TimeRange::SevenDays.journalctl_since(),
-            Some("7 days ago")
-        );
+        assert_eq!(TimeRange::SevenDays.journalctl_since(), Some("7 days ago"));
     }
 
     #[test]
@@ -1858,7 +1908,10 @@ mod tests {
         assert_eq!(clean, "X");
         assert_eq!(
             styles,
-            vec![(0..1, Style::default().fg(Color::Red).add_modifier(Modifier::BOLD))]
+            vec![(
+                0..1,
+                Style::default().fg(Color::Red).add_modifier(Modifier::BOLD)
+            )]
         );
     }
 
@@ -2358,7 +2411,10 @@ mod tests {
     fn test_parse_timer_specs_multiple() {
         let input = "{ OnCalendar=*-*-* 06:00:00 ; next_elapse=Sun 2026-02-22 06:00:00 UTC }{ OnCalendar=*-*-* 18:00:00 ; next_elapse=Sun 2026-02-22 18:00:00 UTC }";
         let result = parse_timer_specs(input);
-        assert_eq!(result, vec!["OnCalendar=*-*-* 06:00:00", "OnCalendar=*-*-* 18:00:00"]);
+        assert_eq!(
+            result,
+            vec!["OnCalendar=*-*-* 06:00:00", "OnCalendar=*-*-* 18:00:00"]
+        );
     }
 
     #[test]

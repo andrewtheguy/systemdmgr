@@ -1,13 +1,12 @@
 use std::collections::HashMap;
-use std::sync::{mpsc, Arc};
+use std::sync::{Arc, mpsc};
 
 use ratatui::widgets::ListState;
 
 use crate::service::{
-    execute_unit_action, fetch_log_entries, fetch_log_entries_after_cursor,
-    fetch_unit_file_content, fetch_unit_properties, fetch_units, CommandRunner, LogEntry,
-    SystemdUnit, TimeRange, UnitAction, UnitProperties, UnitType, FILE_STATE_OPTIONS,
-    TIME_RANGES, UNIT_TYPES,
+    CommandRunner, FILE_STATE_OPTIONS, LogEntry, SystemdUnit, TIME_RANGES, TimeRange, UNIT_TYPES,
+    UnitAction, UnitProperties, UnitType, execute_unit_action, fetch_log_entries,
+    fetch_log_entries_after_cursor, fetch_unit_file_content, fetch_unit_properties, fetch_units,
 };
 
 pub struct App {
@@ -260,10 +259,7 @@ impl App {
         let options = self.unit_type.status_options();
         let index = match &self.status_filter {
             None => 0, // "All"
-            Some(s) => options
-                .iter()
-                .position(|&opt| opt == s)
-                .unwrap_or(0),
+            Some(s) => options.iter().position(|&opt| opt == s).unwrap_or(0),
         };
         self.status_picker_state.select(Some(index));
     }
@@ -320,11 +316,7 @@ impl App {
 
     pub fn type_picker_previous(&mut self) {
         let i = self.type_picker_state.selected().unwrap_or(0);
-        let prev = if i == 0 {
-            UNIT_TYPES.len() - 1
-        } else {
-            i - 1
-        };
+        let prev = if i == 0 { UNIT_TYPES.len() - 1 } else { i - 1 };
         self.type_picker_state.select(Some(prev));
     }
 
@@ -458,7 +450,8 @@ impl App {
 
     pub fn go_to_bottom(&mut self) {
         if !self.filtered_indices.is_empty() {
-            self.list_state.select(Some(self.filtered_indices.len() - 1));
+            self.list_state
+                .select(Some(self.filtered_indices.len() - 1));
         }
     }
 
@@ -932,7 +925,12 @@ impl App {
         self.detail_scroll = self.detail_scroll.saturating_sub(amount);
     }
 
-    pub fn detail_scroll_down(&mut self, amount: usize, content_height: usize, visible_height: usize) {
+    pub fn detail_scroll_down(
+        &mut self,
+        amount: usize,
+        content_height: usize,
+        visible_height: usize,
+    ) {
         if content_height > visible_height {
             let max_scroll = content_height.saturating_sub(visible_height);
             self.detail_scroll = (self.detail_scroll.saturating_add(amount)).min(max_scroll);
@@ -989,8 +987,7 @@ impl App {
         if let Some(unit) = self.selected_unit() {
             let sub = unit.sub.clone();
             let file_state = unit.file_state.clone();
-            self.available_actions =
-                UnitAction::available_actions(&sub, file_state.as_deref());
+            self.available_actions = UnitAction::available_actions(&sub, file_state.as_deref());
             if !self.available_actions.is_empty() {
                 self.action_picker_state.select(Some(0));
                 self.show_action_picker = true;
@@ -1038,8 +1035,7 @@ impl App {
     }
 
     pub fn confirm_yes(&mut self) {
-        if let (Some(action), Some(unit_name)) = (self.confirm_action, &self.confirm_unit_name)
-        {
+        if let (Some(action), Some(unit_name)) = (self.confirm_action, &self.confirm_unit_name) {
             let unit_name = unit_name.clone();
             let user_mode = self.user_mode;
             let unit_type = self.unit_type;
@@ -1224,9 +1220,7 @@ impl App {
         };
         self.unit_file_search_match_index = Some(next);
         let line_idx = self.unit_file_search_matches[next];
-        if line_idx < self.unit_file_scroll
-            || line_idx >= self.unit_file_scroll + visible_lines
-        {
+        if line_idx < self.unit_file_scroll || line_idx >= self.unit_file_scroll + visible_lines {
             self.unit_file_scroll = line_idx;
         }
     }
@@ -1242,9 +1236,7 @@ impl App {
         };
         self.unit_file_search_match_index = Some(prev);
         let line_idx = self.unit_file_search_matches[prev];
-        if line_idx < self.unit_file_scroll
-            || line_idx >= self.unit_file_scroll + visible_lines
-        {
+        if line_idx < self.unit_file_scroll || line_idx >= self.unit_file_scroll + visible_lines {
             self.unit_file_scroll = line_idx;
         }
     }
@@ -1253,7 +1245,7 @@ impl App {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::service::{LogEntry, SystemdUnit, UnitAction, UnitProperties, UnitType, TimeRange};
+    use crate::service::{LogEntry, SystemdUnit, TimeRange, UnitAction, UnitProperties, UnitType};
 
     fn make_unit(name: &str, sub: &str, desc: &str, file_state: Option<&str>) -> SystemdUnit {
         SystemdUnit {
@@ -1399,12 +1391,20 @@ mod tests {
         let mut app = test_app_empty();
         let (tx, rx) = mpsc::channel();
         app.refresh_receiver = Some(rx);
-        tx.send(vec![make_unit("first.service", "activating", "First", None)])
-            .unwrap();
+        tx.send(vec![make_unit(
+            "first.service",
+            "activating",
+            "First",
+            None,
+        )])
+        .unwrap();
         tx.send(vec![make_unit("second.service", "running", "Second", None)])
             .unwrap();
         app.check_action_progress();
-        assert_eq!(app.services[0].unit, "second.service", "latest refresh wins");
+        assert_eq!(
+            app.services[0].unit, "second.service",
+            "latest refresh wins"
+        );
         // Channel still open: keep waiting for the delayed refetch.
         assert!(app.refresh_in_flight());
         drop(tx);
@@ -1505,7 +1505,14 @@ mod tests {
         let services: Vec<SystemdUnit> = subs
             .iter()
             .enumerate()
-            .map(|(i, sub)| make_unit(&format!("unit{}.service", i), sub, &format!("Unit {}", i), None))
+            .map(|(i, sub)| {
+                make_unit(
+                    &format!("unit{}.service", i),
+                    sub,
+                    &format!("Unit {}", i),
+                    None,
+                )
+            })
             .collect();
         test_app_with_services(services)
     }
@@ -1732,9 +1739,8 @@ mod tests {
 
     #[test]
     fn test_update_filter_search_case_insensitive() {
-        let mut app = test_app_with_services(vec![
-            make_unit("SSH.service", "running", "desc", None),
-        ]);
+        let mut app =
+            test_app_with_services(vec![make_unit("SSH.service", "running", "desc", None)]);
         app.search_query = "ssh".into();
         app.update_filter();
         assert_eq!(app.filtered_indices, vec![0]);
@@ -1934,10 +1940,7 @@ mod tests {
         app.open_type_picker();
         app.type_picker_state.select(Some(0));
         app.type_picker_previous();
-        assert_eq!(
-            app.type_picker_state.selected(),
-            Some(UNIT_TYPES.len() - 1)
-        );
+        assert_eq!(app.type_picker_state.selected(), Some(UNIT_TYPES.len() - 1));
     }
 
     #[test]
@@ -2203,7 +2206,10 @@ mod tests {
         assert_eq!(app.help_scroll, 5);
 
         app.help_scroll_down(100);
-        assert_eq!(app.help_scroll, 20, "scroll should clamp to content - viewport");
+        assert_eq!(
+            app.help_scroll, 20,
+            "scroll should clamp to content - viewport"
+        );
 
         app.help_scroll_up(3);
         assert_eq!(app.help_scroll, 17);
@@ -2441,15 +2447,13 @@ mod tests {
 
     #[test]
     fn test_open_details_uses_cache() {
-        let mut app = test_app_with_services(vec![
-            make_unit("test.service", "running", "Test", None),
-        ]);
+        let mut app =
+            test_app_with_services(vec![make_unit("test.service", "running", "Test", None)]);
         let props = UnitProperties {
             description: "Cached description".into(),
             ..Default::default()
         };
-        app.properties_cache
-            .insert("test.service".into(), props);
+        app.properties_cache.insert("test.service".into(), props);
 
         app.open_details();
 
@@ -2510,11 +2514,7 @@ mod tests {
     #[test]
     fn test_next_log_match() {
         let mut app = test_app_with_subs(&["running"]);
-        app.logs = vec![
-            make_log("match1"),
-            make_log("no"),
-            make_log("match2"),
-        ];
+        app.logs = vec![make_log("match1"), make_log("no"), make_log("match2")];
         app.log_search_query = "match".into();
         app.update_log_search();
         assert_eq!(app.log_search_match_index, Some(0));
@@ -2525,11 +2525,7 @@ mod tests {
     #[test]
     fn test_prev_log_match() {
         let mut app = test_app_with_subs(&["running"]);
-        app.logs = vec![
-            make_log("match1"),
-            make_log("no"),
-            make_log("match2"),
-        ];
+        app.logs = vec![make_log("match1"), make_log("no"), make_log("match2")];
         app.log_search_query = "match".into();
         app.update_log_search();
         app.log_search_match_index = Some(1);
@@ -2621,9 +2617,12 @@ mod tests {
 
     #[test]
     fn test_open_action_picker_running() {
-        let mut app = test_app_with_services(vec![
-            make_unit("test.service", "running", "Test", Some("enabled")),
-        ]);
+        let mut app = test_app_with_services(vec![make_unit(
+            "test.service",
+            "running",
+            "Test",
+            Some("enabled"),
+        )]);
         app.open_action_picker();
         assert!(app.show_action_picker);
         assert!(!app.available_actions.is_empty());
@@ -2635,9 +2634,12 @@ mod tests {
 
     #[test]
     fn test_open_action_picker_dead() {
-        let mut app = test_app_with_services(vec![
-            make_unit("test.service", "dead", "Test", Some("disabled")),
-        ]);
+        let mut app = test_app_with_services(vec![make_unit(
+            "test.service",
+            "dead",
+            "Test",
+            Some("disabled"),
+        )]);
         app.open_action_picker();
         assert!(app.show_action_picker);
         assert!(app.available_actions.contains(&UnitAction::Start));
@@ -2702,9 +2704,8 @@ mod tests {
 
     #[test]
     fn test_action_picker_confirm_opens_confirm() {
-        let mut app = test_app_with_services(vec![
-            make_unit("test.service", "running", "Test", None),
-        ]);
+        let mut app =
+            test_app_with_services(vec![make_unit("test.service", "running", "Test", None)]);
         app.open_action_picker();
         app.action_picker_confirm();
         assert!(!app.show_action_picker);
